@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#121212">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Blind-Player">
+  <title>Blind-Player (Hitster-Style)</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #121212;
+      color: #f5f5f5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #1e1e1e;
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+      border: 1px solid #2e2e2e;
+    }
+    h1 {
+      margin: 0 0 6px 0;
+      font-size: 1.4rem;
+      text-align: center;
+    }
+    .subtitle {
+      margin: 0 0 16px 0;
+      font-size: 0.88rem;
+      color: #b3b3b3;
+      text-align: center;
+      line-height: 1.4;
+    }
+    .scanner-box {
+      margin-bottom: 14px;
+      border: 2px dashed #3a3a3a;
+      border-radius: 14px;
+      padding: 12px;
+      background: #161616;
+      text-align: center;
+    }
+    #reader {
+      width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      display: none;
+      margin-bottom: 10px;
+    }
+    #reader.active {
+      display: block;
+    }
+    #reader video {
+      border-radius: 10px;
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:active {
+      transform: scale(0.97);
+    }
+    .btn-scan {
+      background: #2e5cff;
+      color: #fff;
+      width: 100%;
+    }
+    .btn-scan.stop {
+      background: #d64545;
+    }
+    .divider {
+      display: flex;
+      align-items: center;
+      text-align: center;
+      color: #777;
+      font-size: 0.78rem;
+      margin: 12px 0;
+    }
+    .divider::before,
+    .divider::after {
+      content: "";
+      flex: 1;
+      border-bottom: 1px solid #2f2f2f;
+    }
+    .divider:not(:empty)::before { margin-right: 10px; }
+    .divider:not(:empty)::after { margin-left: 10px; }
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #3a3a3a;
+      background: #141414;
+      color: #fff;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: #1db954;
+    }
+    .btn-primary {
+      background: #1db954;
+      color: #0b0b0b;
+    }
+    .btn-secondary {
+      background: #2f2f2f;
+      color: #f5f5f5;
+      width: 100%;
+      margin-top: 10px;
+    }
+    .btn-reveal {
+      background: #ff9f1c;
+      color: #111;
+      width: 100%;
+      margin-top: 12px;
+      padding: 14px;
+      font-size: 1rem;
+    }
+    .btn-reveal.revealed {
+      background: #3a3a3a;
+      color: #f5f5f5;
+    }
+
+    /* Spotify Track Embed Player */
+    .player-wrapper {
+      position: relative;
+      width: 100%;
+      height: 152px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #282828;
+      display: none;
+    }
+    .player-wrapper.active {
+      display: block;
+    }
+    iframe {
+      width: 100%;
+      height: 152px;
+      border: 0;
+      display: block;
+    }
+    .blind-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .blind-overlay.hidden {
+      opacity: 0;
+    }
+    .mask-left {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      right: 76px;
+      background: linear-gradient(135deg, #242424, #191919);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      text-align: center;
+    }
+    .mask-top-right {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 76px;
+      height: 82px;
+      background: #1b1b1b;
+      pointer-events: auto;
+    }
+    .mask-icon {
+      font-size: 2rem;
+      margin-bottom: 6px;
+    }
+    .mask-text {
+      font-weight: 700;
+      font-size: 1rem;
+      color: #fff;
+    }
+    .mask-sub {
+      font-size: 0.8rem;
+      color: #aaa;
+      margin-top: 4px;
+    }
+
+    /* iTunes Search Blind Audio Player */
+    .itunes-player {
+      display: none;
+      background: #161616;
+      border: 1px solid #2f2f2f;
+      border-radius: 14px;
+      padding: 18px;
+      text-align: center;
+    }
+    .itunes-player.active {
+      display: block;
+    }
+    .itunes-blind {
+      padding: 10px 0 14px 0;
+    }
+    .itunes-blind .mask-icon {
+      font-size: 2.3rem;
+    }
+    .itunes-info {
+      display: none;
+      align-items: center;
+      gap: 14px;
+      text-align: left;
+      background: #232323;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .itunes-info.visible {
+      display: flex;
+    }
+    .itunes-cover {
+      width: 68px;
+      height: 68px;
+      border-radius: 8px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #333;
+    }
+    .itunes-meta {
+      overflow: hidden;
+    }
+    .itunes-title {
+      font-weight: 700;
+      font-size: 1.02rem;
+      color: #fff;
+      margin-bottom: 3px;
+    }
+    .itunes-artist {
+      font-size: 0.9rem;
+      color: #cfcfcf;
+      margin-bottom: 4px;
+    }
+    .itunes-year {
+      display: inline-block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: #ff9f1c;
+      color: #111;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .btn-play-big {
+      width: 100%;
+      padding: 15px;
+      font-size: 1.08rem;
+      background: #1db954;
+      color: #0b0b0b;
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: #2e2e2e;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #1db954;
+      transition: width 0.1s linear;
+    }
+    .time-label {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      color: #8f8f8f;
+    }
+
+    .error {
+      color: #ff6b6b;
+      font-size: 0.85rem;
+      margin: -4px 0 12px 0;
+      display: none;
+      line-height: 1.4;
+    }
+    .status {
+      color: #9be7b3;
+      font-size: 0.84rem;
+      margin-top: 8px;
+      display: none;
+    }
+    .controls {
+      display: none;
+    }
+    .controls.active {
+      display: block;
+    }
+    .hint {
+      margin-top: 16px;
+      font-size: 0.78rem;
+      color: #8f8f8f;
+      line-height: 1.45;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Blind-Player</h1>
+    <p class="subtitle">Unterstützt <strong>Spotify-Track-</strong> &amp; <strong>Spotify-Search-Links</strong> per QR-Code oder Eingabe.</p>
+
+    <div class="scanner-box">
+      <div id="reader"></div>
+      <button class="btn-scan" id="scanBtn">📷 QR-Code scannen</button>
+      <div id="scanStatus" class="status"></div>
+    </div>
+
+    <div class="divider">oder Link / Suchbegriff einfügen</div>
+
+    <div class="input-row">
+      <input id="trackInput" type="text" placeholder="Spotify-Link hier einfügen…" autocomplete="off">
+      <button class="btn-primary" id="loadBtn">Laden</button>
+    </div>
+    <div id="errorMsg" class="error"></div>
+
+    <!-- Spotify Embed (für spotify.com/track/...) -->
+    <div class="player-wrapper" id="playerWrapper">
+      <iframe id="spotifyFrame" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+      <div class="blind-overlay" id="blindOverlay">
+        <div class="mask-left">
+          <div class="mask-icon">🎧</div>
+          <div class="mask-text">Song verdeckt</div>
+          <div class="mask-sub">Rechts unten auf Play drücken</div>
+        </div>
+        <div class="mask-top-right"></div>
+      </div>
+    </div>
+
+    <!-- iTunes Preview Player (für spotify.com/search/... & spotify:search:...) -->
+    <div class="itunes-player" id="itunesPlayer">
+      <div class="itunes-blind" id="itunesBlind">
+        <div class="mask-icon">🎧</div>
+        <div class="mask-text">Song verdeckt</div>
+        <div class="mask-sub">30-Sekunden-Hörprobe bereit</div>
+      </div>
+
+      <div class="itunes-info" id="itunesInfo">
+        <img id="itunesCover" class="itunes-cover" src="" alt="Cover">
+        <div class="itunes-meta">
+          <div class="itunes-title" id="itunesTitle"></div>
+          <div class="itunes-artist" id="itunesArtist"></div>
+          <div class="itunes-year" id="itunesYear"></div>
+        </div>
+      </div>
+
+      <button class="btn-play-big" id="playPauseBtn">▶ Abspielen</button>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="time-label" id="timeLabel">0:00 / 0:30</div>
+      <audio id="audioEl" preload="auto"></audio>
+    </div>
+
+    <div class="controls" id="controls">
+      <button class="btn-reveal" id="revealBtn">Auflösen (Song anzeigen)</button>
+      <button class="btn-secondary" id="resetBtn">Nächster Song (Scanner starten)</button>
+    </div>
+
+    <p class="hint">
+      <strong>Spotify-Search-Links</strong> werden automatisch über die kostenlose iTunes-Vorschau (30 Sek., ohne Login) blind abgespielt. Direkte <strong>Track-Links</strong> laufen weiter über den Spotify-Player.
+    </p>
+  </div>
+
+  <script>
+    const trackInput = document.getElementById('trackInput');
+    const loadBtn = document.getElementById('loadBtn');
+    const scanBtn = document.getElementById('scanBtn');
+    const readerEl = document.getElementById('reader');
+    const scanStatus = document.getElementById('scanStatus');
+    const errorMsg = document.getElementById('errorMsg');
+
+    // Spotify Embed Elements
+    const playerWrapper = document.getElementById('playerWrapper');
+    const spotifyFrame = document.getElementById('spotifyFrame');
+    const blindOverlay = document.getElementById('blindOverlay');
+
+    // iTunes Player Elements
+    const itunesPlayer = document.getElementById('itunesPlayer');
+    const itunesBlind = document.getElementById('itunesBlind');
+    const itunesInfo = document.getElementById('itunesInfo');
+    const itunesCover = document.getElementById('itunesCover');
+    const itunesTitle = document.getElementById('itunesTitle');
+    const itunesArtist = document.getElementById('itunesArtist');
+    const itunesYear = document.getElementById('itunesYear');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const progressFill = document.getElementById('progressFill');
+    const timeLabel = document.getElementById('timeLabel');
+    const audioEl = document.getElementById('audioEl');
+
+    const controls = document.getElementById('controls');
+    const revealBtn = document.getElementById('revealBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    let isRevealed = false;
+    let currentMode = null; // 'spotify' | 'itunes'
+    let html5QrCode = null;
+    let isScanning = false;
+
+    function extractTrackId(input) {
+      const trimmed = input.trim();
+      const urlMatch = trimmed.match(/spotify\.com\/(?:intl-[a-z]{2}\/)?track\/([a-zA-Z0-9]+)/i);
+      if (urlMatch) return urlMatch[1];
+      const uriMatch = trimmed.match(/spotify:track:([a-zA-Z0-9]+)/i);
+      if (uriMatch) return uriMatch[1];
+      if (/^[a-zA-Z0-9]{22}$/.test(trimmed)) return trimmed;
+      return null;
+    }
+
+    function extractSearchQuery(input) {
+      const trimmed = input.trim();
+      let raw = null;
+
+      // https://open.spotify.com/search/...
+      const urlMatch = trimmed.match(/spotify\.com\/(?:intl-[a-z]{2}\/)?search\/([^?#]+)/i);
+      if (urlMatch) raw = urlMatch[1];
+
+      // spotify:search:...
+      if (!raw) {
+        const uriMatch = trimmed.match(/spotify:search:(.+)/i);
+        if (uriMatch) raw = uriMatch[1];
+      }
+
+      if (!raw) return null;
+
+      // Dekodieren (+ und %20 usw.)
+      let decoded = raw;
+      try {
+        decoded = decodeURIComponent(raw.replace(/\+/g, ' '));
+      } catch (e) {
+        decoded = raw.replace(/\+/g, ' ');
+      }
+      // Evtl. doppelte Kodierung auflösen
+      try {
+        if (/%[0-9A-Fa-f]{2}/.test(decoded)) {
+          decoded = decodeURIComponent(decoded);
+        }
+      } catch (e) {}
+
+      // /tracks am Ende entfernen
+      decoded = decoded.replace(/\/(tracks|artists|albums|playlists)$/i, '');
+      // Spotify-Suchoperatoren bereinigen (z.B. track:, artist:, year:)
+      decoded = decoded.replace(/\b(track|artist|album|year):/gi, ' ').replace(/\s+/g, ' ').trim();
+
+      return decoded || null;
+    }
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.style.display = 'block';
+    }
+
+    function clearError() {
+      errorMsg.style.display = 'none';
+    }
+
+    function formatTime(sec) {
+      if (!isFinite(sec)) return '0:00';
+      const s = Math.floor(sec);
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${r.toString().padStart(2, '0')}`;
+    }
+
+    function resetPlayers() {
+      audioEl.pause();
+      audioEl.src = '';
+      progressFill.style.width = '0%';
+      timeLabel.textContent = '0:00 / 0:30';
+      playPauseBtn.textContent = '▶ Abspielen';
+      spotifyFrame.src = '';
+      playerWrapper.classList.remove('active');
+      itunesPlayer.classList.remove('active');
+      controls.classList.remove('active');
+      currentMode = null;
+      setRevealed(false);
+    }
+
+    function setRevealed(show) {
+      isRevealed = show;
+      if (show) {
+        blindOverlay.classList.add('hidden');
+        itunesBlind.style.display = 'none';
+        itunesInfo.classList.add('visible');
+        revealBtn.textContent = 'Wieder verdecken';
+        revealBtn.classList.add('revealed');
+      } else {
+        blindOverlay.classList.remove('hidden');
+        itunesBlind.style.display = 'block';
+        itunesInfo.classList.remove('visible');
+        revealBtn.textContent = 'Auflösen (Song anzeigen)';
+        revealBtn.classList.remove('revealed');
+      }
+    }
+
+    async function loadItunesByQuery(query) {
+      clearError();
+      resetPlayers();
+      scanStatus.textContent = 'Suche Hörprobe…';
+      scanStatus.style.display = 'block';
+
+      try {
+        const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=1&country=DE`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+
+        if (!data.results || data.results.length === 0 || !data.results[0].previewUrl) {
+          scanStatus.style.display = 'none';
+          showError('Kein passender Song mit Hörprobe gefunden. Gesuchter Begriff: „' + query + '“');
+          return false;
+        }
+
+        const track = data.results[0];
+        const year = track.releaseDate ? track.releaseDate.slice(0, 4) : '—';
+        itunesCover.src = (track.artworkUrl100 || '').replace('100x100', '200x200');
+        itunesTitle.textContent = track.trackName || 'Unbekannter Titel';
+        itunesArtist.textContent = track.artistName || 'Unbekannter Interpret';
+        itunesYear.textContent = year;
+
+        audioEl.src = track.previewUrl;
+        audioEl.load();
+
+        currentMode = 'itunes';
+        setRevealed(false);
+        itunesPlayer.classList.add('active');
+        controls.classList.add('active');
+        scanStatus.textContent = 'QR-Code erkannt & Hörprobe verdeckt geladen!';
+        scanStatus.style.display = 'block';
+        if (navigator.vibrate) navigator.vibrate(60);
+        return true;
+      } catch (err) {
+        scanStatus.style.display = 'none';
+        showError('Fehler bei der Songsuche. Bitte Internetverbindung prüfen.');
+        return false;
+      }
+    }
+
+    async function loadInput(rawInput) {
+      const value = (typeof rawInput === 'string' ? rawInput : trackInput.value).trim();
+      if (!value) return false;
+
+      // 1) Direkter Spotify Track-Link
+      const trackId = extractTrackId(value);
+      if (trackId) {
+        clearError();
+        resetPlayers();
+        trackInput.value = '';
+        currentMode = 'spotify';
+        setRevealed(false);
+        spotifyFrame.src = `https://open.spotify.com/embed/track/${trackId}?utm_source=generator&theme=0`;
+        playerWrapper.classList.add('active');
+        controls.classList.add('active');
+        scanStatus.textContent = 'Spotify-Track verdeckt geladen!';
+        scanStatus.style.display = 'block';
+        if (navigator.vibrate) navigator.vibrate(60);
+        return true;
+      }
+
+      // 2) Spotify Search-Link oder URI
+      const searchQuery = extractSearchQuery(value);
+      if (searchQuery) {
+        trackInput.value = '';
+        return await loadItunesByQuery(searchQuery);
+      }
+
+      showError('Kein gültiger Spotify-Track- oder Spotify-Search-Link erkannt.');
+      return false;
+    }
+
+    // Audio Events
+    playPauseBtn.addEventListener('click', () => {
+      if (audioEl.paused) {
+        audioEl.play().then(() => {
+          playPauseBtn.textContent = '⏸ Pause';
+        }).catch(() => {
+          showError('Wiedergabe wurde vom Browser blockiert. Bitte noch einmal tippen.');
+        });
+      } else {
+        audioEl.pause();
+        playPauseBtn.textContent = '▶ Abspielen';
+      }
+    });
+
+    audioEl.addEventListener('timeupdate', () => {
+      const dur = audioEl.duration || 30;
+      const pct = Math.min(100, (audioEl.currentTime / dur) * 100);
+      progressFill.style.width = pct + '%';
+      timeLabel.textContent = `${formatTime(audioEl.currentTime)} / ${formatTime(dur)}`;
+    });
+
+    audioEl.addEventListener('ended', () => {
+      playPauseBtn.textContent = '↻ Nochmal abspielen';
+    });
+
+    async function stopScanner() {
+      if (html5QrCode && isScanning) {
+        try {
+          await html5QrCode.stop();
+        } catch (err) {
+          console.warn('Scanner stop error:', err);
+        }
+      }
+      isScanning = false;
+      readerEl.classList.remove('active');
+      scanBtn.textContent = '📷 QR-Code scannen';
+      scanBtn.classList.remove('stop');
+    }
+
+    async function startScanner() {
+      if (typeof Html5Qrcode === 'undefined') {
+        showError('QR-Scanner konnte nicht geladen werden. Bitte Internetverbindung prüfen.');
+        return;
+      }
+      clearError();
+      scanStatus.style.display = 'none';
+      readerEl.classList.add('active');
+      scanBtn.textContent = '⏹ Kamera stoppen';
+      scanBtn.classList.add('stop');
+
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode('reader');
+      }
+
+      try {
+        isScanning = true;
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText) => {
+            await stopScanner();
+            await loadInput(decodedText);
+          },
+          () => {}
+        );
+      } catch (err) {
+        isScanning = false;
+        readerEl.classList.remove('active');
+        scanBtn.textContent = '📷 QR-Code scannen';
+        scanBtn.classList.remove('stop');
+        showError('Kamera blockiert oder nicht verfügbar. Bitte die Seite über HTTPS (z. B. GitHub Pages) öffnen und Kamerazugriff erlauben.');
+      }
+    }
+
+    scanBtn.addEventListener('click', () => {
+      if (isScanning) {
+        stopScanner();
+      } else {
+        startScanner();
+      }
+    });
+
+    loadBtn.addEventListener('click', () => loadInput());
+    trackInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') loadInput();
+    });
+
+    revealBtn.addEventListener('click', () => {
+      setRevealed(!isRevealed);
+    });
+
+    resetBtn.addEventListener('click', async () => {
+      resetPlayers();
+      trackInput.value = '';
+      clearError();
+      scanStatus.style.display = 'none';
+      await startScanner();
+    });
+
+    // Optional: Track/Suche direkt per URL-Parameter laden (?track=...)
+    const params = new URLSearchParams(window.location.search);
+    const paramTrack = params.get('track') || params.get('url');
+    if (paramTrack) {
+      loadInput(paramTrack);
+    }
+  </script>
+</body>
+</html>
